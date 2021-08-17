@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/itchyny/gojq"
+	"github.com/wader/gojq"
 )
 
 func TestCompare(t *testing.T) {
