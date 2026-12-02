@@ -452,10 +452,18 @@ func add(xs iter.Seq[any]) any {
 				continue
 			}
 		}
-		if sb, ok := v.(*strings.Builder); ok {
+		sb, _ := v.(*strings.Builder)
+		if sb != nil {
 			v = sb.String()
 		}
-		v = funcOpAdd(nil, v, x)
+		v = addValues(v, x, func(l, r string) any {
+			if sb == nil {
+				sb = new(strings.Builder)
+				sb.WriteString(l)
+			}
+			sb.WriteString(r)
+			return sb
+		})
 		if err, ok := v.(error); ok {
 			return err
 		}
