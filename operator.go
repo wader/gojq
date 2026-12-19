@@ -417,10 +417,6 @@ func funcOpNegate(v any) any {
 }
 
 func funcOpAdd(_, l, r any) any {
-	return addValues(l, r, func(l, r string) any { return l + r })
-}
-
-func addValues(l, r any, addStrings func(l, r string) any) any {
 	return binopTypeSwitch(l, r,
 		func(l, r int) any {
 			if v := l + r; (v >= l) == (r >= 0) {
@@ -431,7 +427,7 @@ func addValues(l, r any, addStrings func(l, r string) any) any {
 		},
 		func(l, r float64) any { return l + r },
 		func(l, r *big.Int) any { return new(big.Int).Add(l, r) },
-		addStrings,
+		func(l, r string) any { return l + r },
 		func(l, r []any) any {
 			if len(l) == 0 {
 				return r

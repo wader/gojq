@@ -418,7 +418,12 @@ func funcAdd(v any) any {
 func add(xs iter.Seq[any]) any {
 	var v any
 	for x := range xs {
+		if xj, ok := x.(JQValue); ok {
+			x = xj.JQValueToGoJQ()
+		}
 		switch x := x.(type) {
+		case error:
+			return x
 		case nil:
 			continue
 		case string:
@@ -455,18 +460,10 @@ func add(xs iter.Seq[any]) any {
 				continue
 			}
 		}
-		sb, _ := v.(*strings.Builder)
-		if sb != nil {
+		if sb, ok := v.(*strings.Builder); ok {
 			v = sb.String()
 		}
-		v = addValues(v, x, func(l, r string) any {
-			if sb == nil {
-				sb = new(strings.Builder)
-				sb.WriteString(l)
-			}
-			sb.WriteString(r)
-			return sb
-		})
+		v = funcOpAdd(nil, v, x)
 		if err, ok := v.(error); ok {
 			return err
 		}
