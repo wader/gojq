@@ -457,7 +457,16 @@ func funcOpAdd(_, l, r any) any {
 			maps.Copy(m, r)
 			return m
 		},
-		func(l, r any) any { return &binopTypeError{"add", l, r} },
+		func(l, r any) any {
+			if err, ok := l.(error); ok {
+				return err
+			}
+			if err, ok := r.(error); ok {
+				return err
+			}
+
+			return &binopTypeError{"add", l, r}
+		},
 	)
 }
 

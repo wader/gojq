@@ -1,6 +1,7 @@
 package gojq_test
 
 import (
+	"io"
 	"strconv"
 	"testing"
 
@@ -54,6 +55,25 @@ func TestQueryRun_AddCustomStringError(t *testing.T) {
 			input := []any{customString{value: want}}
 			if got, ok := query.Run(input).Next(); !ok || got != want {
 				t.Errorf("expected conversion error, got %#v", got)
+			}
+		})
+	}
+}
+
+func TestQueryRun_AddOperatorConversionError(t *testing.T) {
+	for _, src := range []string{
+		"try (.[0] + .[1]) catch .",
+		"try (.[1] + .[0]) catch .",
+		"try (reduce .[] as $v (null; . + $v)) catch .",
+	} {
+		t.Run(src, func(t *testing.T) {
+			query, err := gojq.Parse(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input := []any{"prefix", customString{value: io.ErrUnexpectedEOF}}
+			if got, ok := query.Run(input).Next(); !ok || got != io.ErrUnexpectedEOF.Error() {
+				t.Errorf("expected read error, got %#v", got)
 			}
 		})
 	}
