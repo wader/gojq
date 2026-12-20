@@ -453,6 +453,12 @@ func funcOpAdd(_, l, r any) any {
 			return m
 		},
 		func(l, r any) any {
+			if err, ok := l.(error); ok {
+				return err
+			}
+			if err, ok := r.(error); ok {
+				return err
+			}
 			if l == nil {
 				return r
 			}
