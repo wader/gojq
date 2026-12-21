@@ -157,11 +157,12 @@ loop:
 			}
 			p, v := code.v, env.pop()
 			if code.op == opindexarray && v != nil {
-				if jqv, ok := v.(JQValue); ok {
-					v = jqv.JQValueToGoJQ()
+				vv := v
+				if jqv, ok := vv.(JQValue); ok {
+					vv = jqv.JQValueToGoJQ()
 				}
-				if _, ok := v.([]any); !ok {
-					err = &expectedArrayError{v}
+				if _, ok := vv.([]any); !ok {
+					err = &expectedArrayError{vv}
 					break loop
 				}
 			}
@@ -464,8 +465,13 @@ func (env *env) pathIntact(v any) bool {
 			return v == w || math.IsNaN(v) && math.IsNaN(w)
 		}
 	case JQValue:
-		// TODO: JQValue: should understand this better
-		return true
+		if _, ok := w.(JQValue); ok {
+			v, w := reflect.ValueOf(v), reflect.ValueOf(w)
+			if v.Kind() == reflect.Pointer && w.Kind() == reflect.Pointer {
+				return v.Pointer() == w.Pointer()
+			}
+		}
+		return false
 	}
 	return v == w
 }
