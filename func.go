@@ -1102,6 +1102,8 @@ func funcIndex2(_, v, x any) any {
 			return nil
 		case []any:
 			return indices(v, x)
+		case JQValue:
+			return funcIndex2(nil, v.JQValueToGoJQ(), x)
 		default:
 			return &expectedArrayError{v}
 		}

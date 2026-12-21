@@ -1,7 +1,9 @@
 package gojq_test
 
 import (
+	"errors"
 	"io"
+	"reflect"
 	"strconv"
 	"testing"
 
@@ -98,6 +100,91 @@ func BenchmarkQueryRun_AddCustomStrings(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				code.Run(input).Next()
+			}
+		})
+	}
+}
+
+type customObject struct {
+	gojq.JQValue
+	value map[string]any
+}
+
+func (o *customObject) JQValueType() string        { return gojq.JQTypeObject }
+func (o *customObject) JQValueToGoJQ() any         { return o.value }
+func (o *customObject) JQValueKey(name string) any { return o.value[name] }
+
+type customArray struct {
+	gojq.JQValue
+	value []any
+}
+
+func (a *customArray) JQValueType() string    { return gojq.JQTypeArray }
+func (a *customArray) JQValueToGoJQ() any     { return a.value }
+func (a *customArray) JQValueSliceLen() any   { return len(a.value) }
+func (a *customArray) JQValueIndex(i int) any { return a.value[i] }
+
+func TestQueryRun_Path(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+		input any
+		want  any
+	}{
+		{
+			name:  "jqvalue object key",
+			query: "path(.a)",
+			input: &customObject{value: map[string]any{"a": 1}},
+			want:  []any{"a"},
+		},
+		{
+			name:  "jqvalue array index",
+			query: "path(.[1])",
+			input: &customArray{value: []any{10, 20}},
+			want:  []any{1},
+		},
+		{
+			name:  "jqvalue array index value",
+			query: ". as [$array, $indexes] | $array | path(.[$indexes])",
+			input: &customArray{value: []any{
+				&customArray{value: []any{10, 20}},
+				&customArray{value: []any{0, 1}},
+			}},
+			want: []any{&customArray{value: []any{0, 1}}},
+		},
+		{
+			name:  "root path same instance",
+			query: ". as $o | path($o)",
+			input: &customObject{value: map[string]any{"a": 1}},
+			want:  []any{},
+		},
+		{
+			name:  "invalid after value change",
+			query: ". as $o | path(.a | $o)",
+			input: &customObject{value: map[string]any{"a": 1}},
+			want:  errors.New(`invalid path against: object ({"a":1})`),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			query, err := gojq.Parse(tc.query)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, ok := query.Run(tc.input).Next()
+			if !ok {
+				t.Fatal("expected value")
+			}
+			if wantErr, ok := tc.want.(error); ok {
+				err, ok := got.(error)
+				if !ok || err.Error() != wantErr.Error() {
+					t.Fatalf("expected error %v, got %#v", wantErr, got)
+				}
+				return
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("expected %#v, got %#v", tc.want, got)
 			}
 		})
 	}
